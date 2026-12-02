@@ -12,7 +12,7 @@ CPU-compatible forensic inference engine calibrated for real-world H.264/AAC vid
 from __future__ import annotations
 
 import base64
-import io
+import gc
 import math
 import os
 import subprocess
@@ -21,9 +21,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
@@ -32,14 +29,6 @@ try:
     import onnxruntime as ort
 except ImportError:
     ort = None  # type: ignore
-
-try:
-    from moviepy import VideoFileClip
-except ImportError:
-    try:
-        from moviepy.editor import VideoFileClip  # type: ignore
-    except ImportError:
-        VideoFileClip = None  # type: ignore
 
 
 def _sigmoid(x: float) -> float:
@@ -111,7 +100,8 @@ class DeepfakeForensicsEngine:
             return None
         try:
             sess_opts = ort.SessionOptions()
-            sess_opts.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
+            sess_opts.intra_op_num_threads = 1 if os.environ.get("RENDER") else max(1, (os.cpu_count() or 2) // 2)
+            sess_opts.inter_op_num_threads = 1
             return ort.InferenceSession(
                 str(path),
                 sess_options=sess_opts,
@@ -642,11 +632,18 @@ class DeepfakeForensicsEngine:
                 except OSError:
                     pass
 
-        if VideoFileClip is not None:
+        try:
+            try:
+                from moviepy import VideoFileClip as _VFC
+            except ImportError:
+                from moviepy.editor import VideoFileClip as _VFC  # type: ignore
+        except ImportError:
+            _VFC = None
+        if _VFC is not None:
             tmp_wav2 = None
             clip = None
             try:
-                clip = VideoFileClip(media_path)
+                clip = _VFC(media_path)
                 if clip.audio is not None:
                     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
                         tmp_wav2 = tf.name
@@ -794,49 +791,34 @@ class DeepfakeForensicsEngine:
         }
 
     def _render_audio_visuals(self, log_mel: np.ndarray, segment_scores: List[float], duration_sec: float) -> Tuple[str, str]:
-        """Render Time-Frequency Mel-Spectrogram (magma) and Grad-CAM overlay (magma + turbo)."""
-        fig, ax = plt.subplots(figsize=(6.4, 3.0), dpi=110)
-        fig.patch.set_facecolor("#09070a")
-        ax.set_facecolor("#09070a")
-        ax.imshow(log_mel, aspect="auto", origin="lower", cmap="magma", extent=[0, max(duration_sec, 0.5), 0, 8.0])
-        ax.set_xlabel("Time (s)", color="#d8d0cc", fontsize=9)
-        ax.set_ylabel("Frequency (kHz)", color="#d8d0cc", fontsize=9)
-        ax.tick_params(colors="#a89e98", labelsize=8)
-        for spine in ax.spines.values():
-            spine.set_color("#3a2a24")
-        plt.tight_layout()
-        buf1 = io.BytesIO()
-        fig.savefig(buf1, format="png", facecolor=fig.get_facecolor())
-        plt.close(fig)
-        spec_b64 = base64.b64encode(buf1.getvalue()).decode("ascii")
+        """Render Time-Frequency Mel-Spectrogram (MAGMA) and Grad-CAM overlay (MAGMA + TURBO) using pure OpenCV (low RAM)."""
+        w_out, h_out = 560, 240
+        m_min, m_max = float(np.min(log_mel)), float(np.max(log_mel))
+        norm = (log_mel - m_min) / (m_max - m_min + 1e-6)
+        spec_u8 = np.clip(norm * 255.0, 0, 255).astype(np.uint8)
+        spec_u8 = np.flipud(spec_u8)  # low freq at bottom, high freq at top
+        spec_resized = cv2.resize(spec_u8, (w_out, h_out), interpolation=cv2.INTER_CUBIC)
+        spec_bgr = cv2.applyColorMap(spec_resized, cv2.COLORMAP_MAGMA)
 
+        # Build time-frequency Grad-CAM saliency
         n_mels, n_frames = log_mel.shape
         if segment_scores:
             seg_arr = np.asarray(segment_scores, dtype=np.float32)
-            time_weights = cv2.resize(seg_arr[None, :], (n_frames, 1), interpolation=cv2.INTER_LINEAR)[0]
+            time_w = cv2.resize(seg_arr[None, :], (n_frames, 1), interpolation=cv2.INTER_LINEAR)[0]
         else:
-            time_weights = np.full(n_frames, 0.3, dtype=np.float32)
+            time_w = np.full(n_frames, 0.3, dtype=np.float32)
+        freq_w = np.linspace(0.35, 1.0, n_mels, dtype=np.float32)[:, None]
+        cam = cv2.GaussianBlur(freq_w * time_w[None, :], (15, 15), 0)
+        cam_u8 = np.flipud(np.clip(cam * 255.0, 0, 255).astype(np.uint8))
+        cam_resized = cv2.resize(cam_u8, (w_out, h_out), interpolation=cv2.INTER_CUBIC)
+        cam_bgr = cv2.applyColorMap(cam_resized, cv2.COLORMAP_TURBO)
+        overlay_bgr = cv2.addWeighted(spec_bgr, 0.58, cam_bgr, 0.42, 0)
 
-        freq_weights = np.linspace(0.35, 1.0, n_mels, dtype=np.float32)[:, None]
-        cam = cv2.GaussianBlur(freq_weights * time_weights[None, :], (15, 15), 0)
+        label = f"0.0s - {duration_sec:.1f}s | 0 - 8 kHz Mel-Spectrogram"
+        cv2.putText(spec_bgr, label, (10, h_out - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (235, 230, 225), 1, cv2.LINE_AA)
+        cv2.putText(overlay_bgr, label + " (Grad-CAM)", (10, h_out - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (250, 213, 62), 1, cv2.LINE_AA)
 
-        fig2, ax2 = plt.subplots(figsize=(6.4, 3.0), dpi=110)
-        fig2.patch.set_facecolor("#09070a")
-        ax2.set_facecolor("#09070a")
-        ax2.imshow(log_mel, aspect="auto", origin="lower", cmap="magma", extent=[0, max(duration_sec, 0.5), 0, 8.0])
-        ax2.imshow(cam, aspect="auto", origin="lower", cmap="turbo", alpha=0.45, vmin=0.0, vmax=1.0, extent=[0, max(duration_sec, 0.5), 0, 8.0])
-        ax2.set_xlabel("Time (s)", color="#d8d0cc", fontsize=9)
-        ax2.set_ylabel("Frequency (kHz)", color="#d8d0cc", fontsize=9)
-        ax2.tick_params(colors="#a89e98", labelsize=8)
-        for spine in ax2.spines.values():
-            spine.set_color("#3a2a24")
-        plt.tight_layout()
-        buf2 = io.BytesIO()
-        fig2.savefig(buf2, format="png", facecolor=fig2.get_facecolor())
-        plt.close(fig2)
-        cam_b64 = base64.b64encode(buf2.getvalue()).decode("ascii")
-
-        return spec_b64, cam_b64
+        return _encode_png_base64(spec_bgr), _encode_png_base64(overlay_bgr)
 
     def analyze_audio_track(self, media_path: str) -> Dict[str, Any]:
         """Extract 16 kHz mono PCM, score 0.5s windows, run audio ONNX if available, and render visuals."""
@@ -1009,6 +991,7 @@ class DeepfakeForensicsEngine:
             f"fusion={fusion['verdict']} ({fusion['fake_probability']*100:.1f}% fake)"
         )
 
+        gc.collect()
         return {
             "mode": "multimodal",
             "engine_mode": self.get_status()["engine_mode"],
@@ -1024,6 +1007,7 @@ class DeepfakeForensicsEngine:
         s_a = audio_res["audio_fake_probability"]
         fusion = self._compute_late_fusion(None, s_a)
 
+        gc.collect()
         return {
             "mode": "audio",
             "engine_mode": self.get_status()["engine_mode"],
