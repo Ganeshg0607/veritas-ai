@@ -1,0 +1,2275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veritas AI — Multi-Modal Deepfake &amp; Voice Cloning Forensics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anta&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --p: min(calc(100vw / 894), calc(100svh / 541));
+      --bg: #000000;
+      --text: #ffffff;
+      --btn-text: #030103;
+      --badge-glass: rgba(220, 110, 40, 0.16);
+      --demo-glass: rgba(255, 150, 70, 0.20);
+      --sun: #FAD53E;
+      --ember-border: rgba(255, 150, 70, 0.30);
+      --panel-bg: rgba(12, 8, 7, 0.94);
+      --card-bg: rgba(255, 255, 255, 0.04);
+      --danger: #ff4d4f;
+      --safe: #2dd4a8;
+      --warn: #FAD53E;
+      --muted: rgba(255, 255, 255, 0.70);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .font-anta, .brand-name, .badge-pill, .btn-primary, .btn-demo, .nav-link, .modal-title {
+      font-family: 'Anta', sans-serif;
+      font-weight: 400;
+    }
+
+    /* ================= FIXED BACKDROP MEDIA ================= */
+    .backdrop-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: #000;
+      pointer-events: none;
+    }
+
+    .glow-plate {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100vw, 1663px);
+      height: max(100svh, 940px);
+      transform: translate(-50%, -50%);
+      object-fit: cover;
+      opacity: 0.94;
+      user-select: none;
+    }
+
+    .bg-video-wrap {
+      position: absolute;
+      inset: 0;
+      mix-blend-mode: screen;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    .bg-video-wrap.ready { opacity: 0.88; }
+
+    .bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      mix-blend-mode: screen;
+      transition: opacity 0.45s ease;
+    }
+
+    .floor-ember {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 85% 38% at 50% 100%, rgba(215, 78, 18, 0.36) 0%, rgba(120, 32, 6, 0.16) 45%, transparent 75%);
+    }
+
+    /* ================= 894x541 SCALED HERO STAGE ================= */
+    .stage-shell {
+      position: relative;
+      z-index: 2;
+      width: 100vw;
+      height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-stage {
+      width: calc(894 * var(--p));
+      height: calc(541 * var(--p));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(22 * var(--p)) calc(34 * var(--p)) calc(18 * var(--p));
+      position: relative;
+    }
+
+    /* Nav */
+    .hero-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(16 * var(--p));
+    }
+
+    .brand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(8 * var(--p));
+      background: none;
+      border: none;
+      color: var(--text);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .sun-icon {
+      width: calc(20 * var(--p));
+      height: calc(20 * var(--p));
+      color: var(--sun);
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 8px rgba(250, 213, 62, 0.55));
+    }
+
+    .brand-name {
+      font-size: calc(17 * var(--p));
+      letter-spacing: 0.04em;
+      color: #fff;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: calc(24 * var(--p));
+    }
+
+    .nav-link {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: calc(12.5 * var(--p));
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: color 0.2s ease, transform 0.2s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--sun);
+      transform: translateY(-1px);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: calc(10 * var(--p));
+    }
+
+    .btn-login {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      font-family: 'Anta', sans-serif;
+      font-size: calc(11.5 * var(--p));
+      padding: calc(6 * var(--p)) calc(14 * var(--p));
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn-login:hover {
+      background: rgba(255, 150, 70, 0.22);
+      border-color: var(--ember-border);
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      background: var(--badge-glass);
+      border: 1px solid var(--ember-border);
+      color: #fff;
+      font-family: 'Anta', sans-serif;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      cursor: pointer;
+    }
+
+    .mobile-drawer {
+      display: none;
+      position: fixed;
+      top: 64px;
+      right: 16px;
+      width: min(260px, calc(100vw - 32px));
+      background: rgba(18, 9, 5, 0.96);
+      border: 1px solid var(--ember-border);
+      border-radius: 16px;
+      padding: 12px;
+      backdrop-filter: blur(16px);
+      z-index: 40;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .mobile-drawer.open { display: flex; }
+
+    .mobile-drawer button {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 150, 70, 0.08);
+      border: 1px solid rgba(255, 150, 70, 0.16);
+      color: #fff;
+      font-family: 'Anta', sans-serif;
+      font-size: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .mobile-drawer button:hover { background: rgba(255, 150, 70, 0.24); }
+
+    /* Center Hero */
+    .hero-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: calc(14 * var(--p));
+      margin: auto 0;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(8 * var(--p));
+      background: var(--badge-glass);
+      border: 1px solid rgba(255, 150, 70, 0.34);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: calc(5 * var(--p)) calc(14 * var(--p));
+      border-radius: 999px;
+      font-size: calc(11.5 * var(--p));
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .badge-pill:hover {
+      background: rgba(220, 110, 40, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .badge-dot {
+      display: inline-block;
+      background: var(--sun);
+      color: var(--btn-text);
+      font-size: calc(10 * var(--p));
+      padding: calc(1.5 * var(--p)) calc(7 * var(--p));
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+    }
+
+    .hero-title {
+      font-size: calc(44 * var(--p));
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+      max-width: calc(680 * var(--p));
+      text-shadow: 0 6px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .hero-title span { color: var(--sun); }
+
+    .hero-sub {
+      font-size: calc(13.5 * var(--p));
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.80);
+      max-width: calc(560 * var(--p));
+    }
+
+    .hero-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(12 * var(--p));
+      margin-top: calc(4 * var(--p));
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: #ffffff;
+      color: var(--btn-text);
+      border: none;
+      padding: calc(10 * var(--p)) calc(24 * var(--p));
+      border-radius: 999px;
+      font-size: calc(13 * var(--p));
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(250, 213, 62, 0.24);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 34px rgba(250, 213, 62, 0.38);
+    }
+
+    .btn-demo {
+      background: var(--demo-glass);
+      color: #ffffff;
+      border: 1px solid rgba(255, 165, 90, 0.42);
+      backdrop-filter: blur(12px);
+      padding: calc(10 * var(--p)) calc(22 * var(--p));
+      border-radius: 999px;
+      font-size: calc(13 * var(--p));
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .btn-demo:hover {
+      background: rgba(255, 150, 70, 0.32);
+      transform: translateY(-2px);
+    }
+
+    /* Footer */
+    .hero-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: calc(11 * var(--p));
+      color: rgba(255, 255, 255, 0.65);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: calc(10 * var(--p));
+      gap: calc(12 * var(--p));
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sun); }
+    .status-dot.online { background: var(--safe); box-shadow: 0 0 8px var(--safe); }
+    .status-dot.offline { background: var(--danger); }
+
+    /* ================= MODALS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.80);
+      backdrop-filter: blur(16px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-shell {
+      width: min(1140px, 96vw);
+      max-height: 92svh;
+      background: var(--panel-bg);
+      border: 1px solid var(--ember-border);
+      border-radius: 22px;
+      box-shadow: 0 32px 96px rgba(0, 0, 0, 0.88), 0 0 55px rgba(215, 78, 18, 0.18);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-shell.compact { width: min(860px, 95vw); }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 24px;
+      border-bottom: 1px solid rgba(255, 150, 70, 0.22);
+      background: linear-gradient(90deg, rgba(220, 110, 40, 0.12), rgba(250, 213, 62, 0.04));
+    }
+
+    .modal-title {
+      font-size: 19px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 77, 79, 0.26);
+      border-color: rgba(255, 77, 79, 0.55);
+    }
+
+    .modal-body {
+      padding: 20px 24px 26px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* ================= CLEAN EASY SCANNER UI ================= */
+    .scanner-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .mode-switcher {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 150, 70, 0.30);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.78);
+      font-family: 'Anta', sans-serif;
+      font-size: 13px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mode-btn.active {
+      background: #fff;
+      color: var(--btn-text);
+      box-shadow: 0 4px 16px rgba(250, 213, 62, 0.24);
+    }
+
+    .export-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 150, 70, 0.14);
+      border: 1px solid rgba(255, 150, 70, 0.34);
+      color: #fff;
+      font-family: 'Anta', sans-serif;
+      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn-ghost:hover, .btn-ghost.active-pill {
+      background: rgba(250, 213, 62, 0.24);
+      border-color: var(--sun);
+      color: #fff;
+    }
+
+    .btn-action-white {
+      background: #fff;
+      color: var(--btn-text);
+      border: none;
+      font-family: 'Anta', sans-serif;
+      font-size: 13px;
+      padding: 10px 20px;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .btn-action-white:hover {
+      background: var(--sun);
+      transform: translateY(-1px);
+    }
+
+    .scanner-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel-box {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .panel-label {
+      font-family: 'Anta', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--sun);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Clean Upload Dropzone Bar */
+    .upload-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dropzone {
+      flex: 1;
+      min-width: 220px;
+      border: 1.5px dashed rgba(255, 150, 70, 0.48);
+      background: rgba(220, 110, 40, 0.08);
+      border-radius: 13px;
+      padding: 12px 15px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .dropzone.dragover, .dropzone:hover {
+      background: rgba(220, 110, 40, 0.18);
+      border-color: var(--sun);
+    }
+
+    .dropzone strong {
+      display: block;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .dropzone small {
+      display: block;
+      color: var(--muted);
+      margin-top: 3px;
+      font-size: 11.5px;
+    }
+
+    /* Unified 16:10 Live Scanning & Video Player Viewport */
+    #liveFaceStage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 150, 70, 0.10), #060405 70%);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 150, 70, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-viewport-msg {
+      text-align: center;
+      padding: 24px;
+      max-width: 340px;
+      z-index: 1;
+    }
+
+    .empty-viewport-msg .empty-icon {
+      font-size: 34px;
+      margin-bottom: 8px;
+    }
+
+    .empty-viewport-msg h4 {
+      font-family: 'Anta', sans-serif;
+      color: var(--sun);
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+
+    .empty-viewport-msg p {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    #previewVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+      background: #000;
+      z-index: 2;
+    }
+
+    #previewAudio {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
+      width: calc(100% - 28px);
+      z-index: 6;
+      display: none;
+    }
+
+    #gradcamCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      z-index: 3;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #gradcamCanvas.video-overlay-mode {
+      bottom: 46px;
+      height: calc(100% - 46px);
+      opacity: 0.42;
+      mix-blend-mode: screen;
+    }
+
+    #gradcamCanvas.video-hidden-mode { opacity: 0; }
+
+    .roi-bracket {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: var(--sun);
+      border-style: solid;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0.88;
+    }
+    .roi-tl { top: 12px; left: 12px; border-width: 2.5px 0 0 2.5px; }
+    .roi-tr { top: 12px; right: 12px; border-width: 2.5px 2.5px 0 0; }
+    .roi-bl { bottom: 12px; left: 12px; border-width: 0 0 2.5px 2.5px; }
+    .roi-br { bottom: 12px; right: 12px; border-width: 0 2.5px 2.5px 0; }
+
+    .laser-line {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--sun), #ff6b2c, var(--sun), transparent);
+      box-shadow: 0 0 14px var(--sun);
+      z-index: 5;
+      top: 10%;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #liveFaceStage.scanning .laser-line {
+      opacity: 1;
+      animation: laserSweep 1.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes laserSweep {
+      from { top: 10%; }
+      to { top: 88%; }
+    }
+
+    .viewport-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .overlay-pills {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Verdict & Prob Bars */
+    .verdict-callout {
+      border-radius: 14px;
+      padding: 15px 17px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .verdict-callout.fake {
+      border-color: rgba(255, 77, 79, 0.60);
+      background: linear-gradient(135deg, rgba(255, 77, 79, 0.16), rgba(255, 77, 79, 0.05));
+    }
+
+    .verdict-callout.real {
+      border-color: rgba(45, 212, 168, 0.60);
+      background: linear-gradient(135deg, rgba(45, 212, 168, 0.16), rgba(45, 212, 168, 0.05));
+    }
+
+    .verdict-tag {
+      font-family: 'Anta', sans-serif;
+      font-size: 26px;
+      letter-spacing: 0.05em;
+    }
+
+    .verdict-callout.fake .verdict-tag { color: var(--danger); }
+    .verdict-callout.real .verdict-tag { color: var(--safe); }
+
+    .prob-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .prob-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12.5px;
+    }
+
+    .prob-head { display: flex; justify-content: space-between; }
+
+    .bar-track {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    .bar-fill.real { background: linear-gradient(90deg, #16a34a, #2dd4a8); }
+    .bar-fill.fake { background: linear-gradient(90deg, #ea580c, #ff4d4f); }
+
+    /* 4 Metric Cards */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .metric-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      padding: 11px 13px;
+    }
+
+    .metric-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .metric-value { font-family: 'Anta', sans-serif; font-size: 17px; color: #fff; }
+
+    /* Frame & Timestamp Locator */
+    .locator-banner {
+      background: rgba(250, 213, 62, 0.10);
+      border: 1px solid rgba(250, 213, 62, 0.34);
+      border-radius: 11px;
+      padding: 10px 13px;
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .timeline-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+    .frame-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 11.5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .frame-chip.flagged {
+      border-color: rgba(255, 77, 79, 0.55);
+      background: rgba(255, 77, 79, 0.15);
+    }
+
+    .frame-chip.active {
+      background: var(--sun);
+      color: var(--btn-text);
+      border-color: var(--sun);
+      font-weight: 600;
+    }
+
+    .anomaly-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.90);
+    }
+
+    .anomaly-list li {
+      padding: 7px 11px;
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 3px solid var(--sun);
+      border-radius: 6px;
+    }
+
+    /* Collapsible Extra Tools (keeps main scanner clean) */
+    details.scanner-drawer {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 150, 70, 0.22);
+      border-radius: 14px;
+      padding: 12px 16px;
+    }
+
+    details.scanner-drawer summary {
+      font-family: 'Anta', sans-serif;
+      font-size: 13px;
+      color: var(--sun);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.scanner-drawer[open] summary {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .two-col-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    table.forensic-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    table.forensic-table th,
+    table.forensic-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    table.forensic-table th {
+      color: var(--sun);
+      font-family: 'Anta', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+    }
+
+    .pill-fake { color: var(--danger); font-weight: 700; }
+    .pill-real { color: var(--safe); font-weight: 700; }
+
+    /* Info Modals, Team Cards, Help Call Card */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 13px;
+    }
+
+    .info-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 150, 70, 0.22);
+      border-radius: 14px;
+      padding: 15px;
+      font-size: 13px;
+      line-height: 1.58;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .info-card h4 {
+      font-family: 'Anta', sans-serif;
+      color: var(--sun);
+      margin-bottom: 7px;
+      font-size: 15px;
+    }
+
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .team-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 150, 70, 0.24);
+      border-radius: 13px;
+      padding: 13px;
+    }
+
+    .team-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(250, 213, 62, 0.16);
+      border: 1px solid rgba(250, 213, 62, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .team-card strong {
+      display: block;
+      font-family: 'Anta', sans-serif;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .team-card span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .call-support-card {
+      background: linear-gradient(135deg, rgba(250, 213, 62, 0.14), rgba(220, 110, 40, 0.16));
+      border: 1px solid rgba(250, 213, 62, 0.45);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .call-support-card h4 {
+      font-family: 'Anta', sans-serif;
+      color: var(--sun);
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+
+    .call-support-card p {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .call-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--sun);
+      color: var(--btn-text);
+      text-decoration: none;
+      font-family: 'Anta', sans-serif;
+      font-size: 13.5px;
+      padding: 11px 20px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(250, 213, 62, 0.28);
+    }
+
+    .call-btn:hover { background: #fff; }
+
+    .step-list {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 9px;
+    }
+
+    .step-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 150, 70, 0.24);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .step-card strong {
+      display: block;
+      font-family: 'Anta', sans-serif;
+      color: var(--sun);
+      margin-bottom: 5px;
+      font-size: 12.5px;
+    }
+
+    .tech-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .tech-tag {
+      background: rgba(255, 150, 70, 0.14);
+      border: 1px solid rgba(255, 150, 70, 0.32);
+      color: #fff;
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .login-input {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      outline: none;
+      width: 100%;
+    }
+
+    .code-snippet {
+      background: rgba(0, 0, 0, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #fde68a;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* ================= RESPONSIVE <= 760px ================= */
+    @media (max-width: 760px) {
+      html, body { overflow-y: auto; }
+      .stage-shell { height: auto; min-height: 100svh; align-items: stretch; }
+      .hero-stage { width: 100%; height: auto; min-height: 100svh; padding: 16px 18px 20px; }
+      .brand-name { font-size: 18px; }
+      .sun-icon { width: 22px; height: 22px; }
+      .nav-links, .nav-actions { display: none; }
+      .mobile-menu-btn { display: inline-flex; align-items: center; gap: 6px; }
+      .badge-pill { font-size: 12px; padding: 6px 14px; }
+      .badge-dot { font-size: 10.5px; padding: 2px 8px; }
+      .hero-title { font-size: 32px; max-width: 100%; }
+      .hero-sub { font-size: 14px; max-width: 100%; }
+      .btn-primary, .btn-demo { font-size: 14px; padding: 11px 22px; width: 100%; }
+      .hero-footer { flex-direction: column; align-items: flex-start; font-size: 12px; }
+      .scanner-grid, .two-col-section, .info-grid, .team-grid, .step-list { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bg-video-wrap, .bg-video { display: none !important; }
+      .laser-line { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fixed Backdrop Media -->
+  <div class="backdrop-layer" aria-hidden="true">
+    <img
+      class="glow-plate"
+      src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/7e2a7695-c32b-4179-9c90-cae865819272.jpg"
+      width="1663"
+      height="940"
+      alt=""
+    />
+    <div class="bg-video-wrap" id="bgVideoWrap">
+      <video
+        id="bgVideoA"
+        class="bg-video"
+        src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6ad9485f-ab40-444b-bd3c-40dcb9bd0e2f.mp4"
+        muted playsinline autoplay preload="auto"
+      ></video>
+      <video
+        id="bgVideoB"
+        class="bg-video"
+        src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6ad9485f-ab40-444b-bd3c-40dcb9bd0e2f.mp4"
+        muted playsinline preload="auto" style="opacity:0;"
+      ></video>
+    </div>
+    <div class="floor-ember"></div>
+  </div>
+
+  <!-- 894x541 Scaled Hero Stage -->
+  <div class="stage-shell">
+    <main class="hero-stage">
+      <header class="hero-nav" data-anim="nav">
+        <button class="brand-btn" onclick="openModal('scanner')" aria-label="Veritas AI Home">
+          <svg class="sun-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="5" />
+            <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="12" y1="1.5" x2="12" y2="4.2" />
+              <line x1="12" y1="19.8" x2="12" y2="22.5" />
+              <line x1="1.5" y1="12" x2="4.2" y2="12" />
+              <line x1="19.8" y1="12" x2="22.5" y2="12" />
+              <line x1="4.6" y1="4.6" x2="6.5" y2="6.5" />
+              <line x1="17.5" y1="17.5" x2="19.4" y2="19.4" />
+              <line x1="19.4" y1="4.6" x2="17.5" y2="6.5" />
+              <line x1="6.5" y1="17.5" x2="4.6" y2="19.4" />
+            </g>
+          </svg>
+          <span class="brand-name">Veritas AI</span>
+        </button>
+
+        <nav class="nav-links" aria-label="Primary Navigation">
+          <button class="nav-link" onclick="openModal('about')">About</button>
+          <button class="nav-link" onclick="openModal('features')">Features</button>
+          <button class="nav-link" onclick="openModal('resources')">Resources</button>
+          <button class="nav-link" onclick="openModal('help')">Help</button>
+        </nav>
+
+        <div class="nav-actions">
+          <button class="btn-login" onclick="openModal('login')">Log in</button>
+        </div>
+
+        <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileDrawer()" aria-expanded="false">☰ Menu</button>
+      </header>
+
+      <!-- Mobile Ember-Glass Dropdown Drawer -->
+      <div class="mobile-drawer" id="mobileDrawer">
+        <button onclick="openModal('scanner'); closeMobileDrawer();">Start Free Scanner</button>
+        <button onclick="openModal('demo'); closeMobileDrawer();">Watch Demo</button>
+        <button onclick="openModal('about'); closeMobileDrawer();">About &amp; Team</button>
+        <button onclick="openModal('features'); closeMobileDrawer();">Features</button>
+        <button onclick="openModal('resources'); closeMobileDrawer();">Resources</button>
+        <button onclick="openModal('help'); closeMobileDrawer();">Help &amp; Call Support</button>
+        <button onclick="openModal('login'); closeMobileDrawer();">Log in</button>
+        <button onclick="openModal('new'); closeMobileDrawer();">New in v2.0</button>
+      </div>
+
+      <section class="hero-center">
+        <button class="badge-pill" data-anim="badge" onclick="openModal('new')">
+          <span class="badge-dot">New</span>
+          <span>v2.0 Full-Frame AI Diffusion 2D FFT + Voice-Clone Forensics</span>
+        </button>
+
+        <h1 class="hero-title" data-anim="title">
+          Verify Reality Across <span>Video, AI Reels &amp; Voice</span>
+        </h1>
+
+        <p class="hero-sub" data-anim="sub">
+          Multi-modal forensic detection combining spatial face-swap heuristics, 2D FFT generative diffusion analysis,
+          temporal shimmer tracking, and 64-band Mel-spectrogram voice-cloning Grad-CAMs — CPU-ready &amp; cloud-native.
+        </p>
+
+        <div class="hero-cta" data-anim="cta">
+          <button class="btn-primary" onclick="openModal('scanner')">Start Free</button>
+          <button class="btn-demo" onclick="openModal('demo')">Watch Demo</button>
+        </div>
+      </section>
+
+      <footer class="hero-footer" data-anim="footer">
+        <span>Deep Fake Audio Detection Using ML · Batch B21 · Dr. AIT, Bangalore · Guide: Dr. Gowrishankar S</span>
+        <span class="status-pill" id="backendStatusPill">
+          <span class="status-dot" id="backendStatusDot"></span>
+          <span id="backendStatusText">Connecting to engine...</span>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ================= MODAL 1: CLEAN LIVE FORENSIC SCANNER ================= -->
+  <div class="modal-backdrop" id="modal-scanner" role="dialog" aria-modal="true" aria-label="Veritas AI Live Forensic Scanner">
+    <div class="modal-shell">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>Veritas AI — Live Forensic Scanner</span>
+          <span class="status-pill" id="scannerEngineTag">Engine: Ready</span>
+        </div>
+        <button class="modal-close" onclick="closeAllModals()" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <!-- Top Switcher & Export -->
+        <div class="scanner-topbar">
+          <div class="mode-switcher">
+            <button class="mode-btn active" id="modeVideoBtn" onclick="setScannerMode('video')">🎬 Video Analysis</button>
+            <button class="mode-btn" id="modeAudioBtn" onclick="setScannerMode('audio')">🎙️ Audio Voice-Clone</button>
+          </div>
+          <div class="export-group">
+            <button class="btn-ghost" onclick="exportHtmlReport()">📄 Export HTML Report</button>
+            <button class="btn-ghost" onclick="exportJsonReport()">🧾 Export JSON</button>
+          </div>
+        </div>
+
+        <!-- Main Clean 2-Column Scanner -->
+        <div class="scanner-grid">
+          <!-- Left: Simple Upload + Live Playing Video Viewport -->
+          <div class="panel-box">
+            <div class="panel-label">
+              <span>1. Upload &amp; Live Media Player</span>
+              <span id="viewportMediaTag" style="color:var(--muted); font-family:'Inter',sans-serif; text-transform:none;">No file selected</span>
+            </div>
+
+            <div class="upload-strip">
+              <div class="dropzone" id="singleDropzone" onclick="document.getElementById('singleFileInput').click()">
+                <strong id="dropzoneTitle">Click or drop a video (.mp4, .mov, .avi, .webm)</strong>
+                <small id="dropzoneSub">Plays live inside the box below &amp; runs multi-modal forensic detection</small>
+                <input type="file" id="singleFileInput" accept=".mp4,.mov,.avi,.webm,.mkv" style="display:none;" />
+              </div>
+              <button class="btn-action-white" id="analyseBtn" onclick="runActiveAnalysis()">🔍 Analyze</button>
+            </div>
+
+            <div id="liveFaceStage">
+              <div class="empty-viewport-msg" id="emptyViewportMsg">
+                <div class="empty-icon">🎬</div>
+                <h4>Upload a Video or Audio Clip</h4>
+                <p>Your uploaded video plays directly inside this box with live forensic Grad-CAM overlays and clickable frame timestamps.</p>
+              </div>
+              <video id="previewVideo" controls playsinline loop autoplay></video>
+              <canvas id="gradcamCanvas" width="640" height="400"></canvas>
+              <audio id="previewAudio" controls></audio>
+              <div class="roi-bracket roi-tl"></div>
+              <div class="roi-bracket roi-tr"></div>
+              <div class="roi-bracket roi-bl"></div>
+              <div class="roi-bracket roi-br"></div>
+              <div class="laser-line"></div>
+            </div>
+
+            <div class="viewport-controls">
+              <div class="overlay-pills">
+                <button class="btn-ghost active-pill" id="btnViewGradcam" onclick="setOverlayMode('gradcam')">Grad-CAM Overlay</button>
+                <button class="btn-ghost" id="btnViewOriginal" onclick="setOverlayMode('original')">Clean Live Video</button>
+                <button class="btn-ghost" id="btnViewMask" onclick="setOverlayMode('mask')">Artifact Mask</button>
+              </div>
+              <span style="font-size:12px; color:var(--muted);" id="scanStatusMsg">Ready to scan</span>
+            </div>
+          </div>
+
+          <!-- Right: Clean Verdict, Bars, Metrics, Timestamps & Markers -->
+          <div class="panel-box">
+            <div class="panel-label">
+              <span>2. Detection Result</span>
+              <span id="fusionWeightsTag" style="color:var(--muted); font-family:'Inter',sans-serif; text-transform:none;">Threshold: 0.50</span>
+            </div>
+
+            <div class="verdict-callout" id="verdictCallout">
+              <div>
+                <div style="font-size:11px; color:var(--muted); letter-spacing:0.06em;">VERDICT</div>
+                <div class="verdict-tag" id="verdictText">READY</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:11px; color:var(--muted);">Confidence</div>
+                <div class="font-anta" style="font-size:24px; color:#fff;" id="predictedProbText">--%</div>
+              </div>
+            </div>
+
+            <div class="prob-bars">
+              <div class="prob-item">
+                <div class="prob-head">
+                  <span>Real probability</span>
+                  <strong id="realProbPct">0.00%</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill real" id="realProbBar" style="width:0%;"></div></div>
+              </div>
+              <div class="prob-item">
+                <div class="prob-head">
+                  <span>Fake probability</span>
+                  <strong id="fakeProbPct">0.00%</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill fake" id="fakeProbBar" style="width:0%;"></div></div>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-label">Fake Prob</div>
+                <div class="metric-value" id="m1Val">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label" id="m2Label">Coherence / HF Cutoff</div>
+                <div class="metric-value" id="m2Val">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label" id="m3Label">Seam / GenAI</div>
+                <div class="metric-value" id="m3Val">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Decision Threshold</div>
+                <div class="metric-value" id="m4Val">0.50</div>
+              </div>
+            </div>
+
+            <div class="locator-banner" id="locatorBanner">
+              <strong id="peakFrameBanner">Upload media to pinpoint manipulated frames</strong>
+              <span id="flaggedSummary">0 frames flagged</span>
+            </div>
+
+            <div>
+              <div class="panel-label" style="margin-bottom:7px;">
+                <span>Jump to Flagged Frames / Segments</span>
+                <span style="font-size:11px; color:var(--muted); font-family:'Inter',sans-serif; text-transform:none;" id="activeFrameInfo"></span>
+              </div>
+              <div class="timeline-chips" id="timelineChips">
+                <span style="font-size:12px; color:var(--muted);">Clickable timestamps will appear here after analysis.</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="panel-label" style="margin-bottom:6px;">
+                <span>Detected Forensic Markers</span>
+              </div>
+              <ul class="anomaly-list" id="anomalyList">
+                <li>Upload a video or audio file to inspect spatial, diffusion, and acoustic markers.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Extra Tools to keep Scanner clean & uncluttered -->
+        <details class="scanner-drawer">
+          <summary>
+            <span>📦 Batch Multi-File Scanner &amp; Session Scan History</span>
+            <span style="font-size:11px; color:var(--muted); font-family:'Inter',sans-serif;">Click to expand ▾</span>
+          </summary>
+          <div class="two-col-section">
+            <div>
+              <div class="panel-label" style="margin-bottom:8px;">
+                <span>Batch Multi-File Ranking (Fake Prob ↓)</span>
+                <button class="btn-ghost" style="padding:4px 10px; font-size:11px;" onclick="document.getElementById('batchFileInput').click()">+ Upload Batch</button>
+              </div>
+              <input type="file" id="batchFileInput" multiple accept=".mp4,.mov,.avi,.webm,.wav,.mp3,.flac,.m4a,.ogg" style="display:none;" />
+              <div style="overflow-x:auto;">
+                <table class="forensic-table">
+                  <thead>
+                    <tr><th>Rank</th><th>Filename</th><th>Mode</th><th>Fake Prob</th><th>Verdict</th></tr>
+                  </thead>
+                  <tbody id="batchTableBody">
+                    <tr><td colspan="5" style="color:var(--muted);">Upload multiple files to rank manipulation risk.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <div class="panel-label" style="margin-bottom:8px;">
+                <span>Session Scan History</span>
+                <button class="btn-ghost" style="padding:4px 10px; font-size:11px;" onclick="clearSessionHistory()">Clear</button>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="forensic-table">
+                  <thead>
+                    <tr><th>Time</th><th>Source</th><th>Fake Prob</th><th>Verdict</th></tr>
+                  </thead>
+                  <tbody id="historyTableBody">
+                    <tr><td colspan="4" style="color:var(--muted);">No scans logged yet in this session.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: ABOUT PROJECT & TEAM ================= -->
+  <div class="modal-backdrop" id="modal-about" role="dialog" aria-modal="true" aria-label="About Project & Team B21">
+    <div class="modal-shell compact">
+      <div class="modal-header">
+        <div class="modal-title">About Project &amp; Team — Batch B21</div>
+        <button class="modal-close" onclick="closeAllModals()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-card">
+          <h4>Deep Fake Audio Detection Using Machine Learning</h4>
+          <p>
+            <strong>Veritas AI</strong> implements <strong>Deep Fake Audio Detection Using Machine Learning</strong> extended into a
+            multi-modal forensic verification platform covering voice cloning, face-swapping, lip-sync dubbing, and full-frame AI diffusion video.
+            It extracts 16 kHz mono PCM audio to compute 64-band log Mel-spectrograms and acoustic spoof markers (neural vocoder HF cutoff ≥ 5.5 kHz,
+            spectral flatness, spectral flux, ZCR variance) alongside visual spatial/2D FFT forensics, rendering Time-Frequency &amp; Visual Grad-CAM
+            explainability maps and printable forensic audit reports.
+          </p>
+          <div class="tech-tags" style="margin-top:11px;">
+            <span class="tech-tag">Deep Fake Audio ML</span>
+            <span class="tech-tag">FastAPI</span>
+            <span class="tech-tag">ONNX Runtime (CPU)</span>
+            <span class="tech-tag">64-Band Mel-Spectrogram</span>
+            <span class="tech-tag">OpenCV + 2D FFT</span>
+            <span class="tech-tag">PyTorch-to-ONNX</span>
+            <span class="tech-tag">Docker + Render</span>
+          </div>
+        </div>
+
+        <div class="panel-label">
+          <span>Project Team — Batch B21 (3 Members)</span>
+          <span style="color:var(--muted); font-family:'Inter',sans-serif; text-transform:none;">Dr. AIT, Bangalore · Dept. of CSE</span>
+        </div>
+
+        <div class="team-grid">
+          <div class="team-card" style="flex-direction:column; align-items:flex-start;">
+            <div style="display:flex; align-items:center; gap:10px; width:100%;">
+              <div class="team-avatar">👨‍💻</div>
+              <div>
+                <strong>Ganesh G</strong>
+                <span style="color:var(--sun); font-weight:600;">Team Lead · 1DA25CS409</span>
+              </div>
+            </div>
+            <span style="margin-top:6px;">System Architecture, FastAPI Backend, Multi-Modal Late Fusion &amp; Cloud Deployment</span>
+            <span style="color:rgba(255,255,255,0.55);">GitHub: github.com/Ganeshg0607</span>
+          </div>
+
+          <div class="team-card" style="flex-direction:column; align-items:flex-start;">
+            <div style="display:flex; align-items:center; gap:10px; width:100%;">
+              <div class="team-avatar">🎙️</div>
+              <div>
+                <strong>Dhanalakshimi CR</strong>
+                <span style="color:var(--sun); font-weight:600;">Member 2 · 1DA25CS408</span>
+              </div>
+            </div>
+            <span style="margin-top:6px;">Audio Signal Processing, 64-Band Mel-Spectrograms, Voice-Clone Spoof Markers &amp; Audio ONNX CNN</span>
+          </div>
+
+          <div class="team-card" style="flex-direction:column; align-items:flex-start;">
+            <div style="display:flex; align-items:center; gap:10px; width:100%;">
+              <div class="team-avatar">🔬</div>
+              <div>
+                <strong>Kushal Gowda RS</strong>
+                <span style="color:var(--sun); font-weight:600;">Member 3 · 1DA25CS415</span>
+              </div>
+            </div>
+            <span style="margin-top:6px;">Visual Face-Swap &amp; 2D FFT Forensics, Grad-CAM Explainability, UI/UX &amp; Audit Report Export</span>
+          </div>
+        </div>
+
+        <div class="info-card">
+          <h4>Project Guide &amp; Institute Details</h4>
+          <p>
+            <strong>Project Title:</strong> Deep Fake Audio Detection Using Machine Learning<br />
+            <strong>Project Guide:</strong> Dr. Gowrishankar S &nbsp;·&nbsp;
+            <strong>Batch:</strong> B21 &nbsp;·&nbsp;
+            <strong>Institute:</strong> Dr. AIT, Bangalore (Department of Computer Science &amp; Engineering)
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: FEATURES (DETAILED) ================= -->
+  <div class="modal-backdrop" id="modal-features" role="dialog" aria-modal="true" aria-label="Features">
+    <div class="modal-shell compact">
+      <div class="modal-header">
+        <div class="modal-title">Forensic Architecture &amp; Core Capabilities</div>
+        <button class="modal-close" onclick="closeAllModals()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-grid">
+          <div class="info-card">
+            <h4>1. Visual Face-Swap &amp; Boundary Forensics</h4>
+            Detects the primary face per sampled frame using OpenCV Haar Cascade with a 15% boundary margin (<code>256×256</code>).
+            Measures perimeter Laplacian seam mismatch, <code>medianBlur(3)</code> sensor noise-residual discontinuities between border and inner face,
+            interior skin luma &amp; YCrCb chrominance over-smoothing, and ocular symmetry.
+          </div>
+          <div class="info-card">
+            <h4>2. Lip-Sync Mouth ROI Analysis</h4>
+            Compares Sobel gradient energy inside the mouth ROI (<code>y:155..225, x:76..180</code>) against the upper-face reference band
+            (<code>y:68..135, x:64..192</code>) to expose lip-sync dubbing blur, temporal warping, and unnatural mouth sharpness.
+          </div>
+          <div class="info-card">
+            <h4>3. Full-Frame AI / Diffusion Video Detection</h4>
+            Applies 2D Fast Fourier Transform (<code>fft2</code> + <code>fftshift</code>) across the full frame to detect both log and linear
+            high-frequency spectral drop-offs typical of Sora/Runway/Kling/diffusion reels, paired with scene-wide Laplacian smoothness and
+            camera sensor noise suppression (<code>noise_std &lt; 3.2</code>).
+          </div>
+          <div class="info-card">
+            <h4>4. Temporal Inter-Frame Shimmer</h4>
+            Samples up to 16 frames uniformly across the clip and measures consecutive-frame Laplacian texture shimmer normalized by
+            luminance shift, flagging frame-to-frame generative flickering and pinpointing the exact peak fake frame &amp; timestamp.
+          </div>
+          <div class="info-card">
+            <h4>5. Acoustic Voice-Cloning &amp; Spoof Forensics</h4>
+            Extracts 16 kHz mono PCM via SciPy / FFmpeg / MoviePy, computes a 64-band log Mel-spectrogram (<code>1×64×128</code>),
+            scores 0.5-second windows across 4 spoof markers (vocoder HF cutoff ≥ 5.5 kHz, spectral flatness, spectral flux, ZCR variance),
+            and renders <code>magma</code> + <code>turbo</code> Time-Frequency Grad-CAM overlays.
+          </div>
+          <div class="info-card">
+            <h4>6. Calibrated Late Fusion &amp; Audit Export</h4>
+            Fuses visual (<code>0.65</code>) and acoustic (<code>0.35</code>) probabilities with temperature-scaled calibration,
+            silent-clip auto-fallback, and a single-modality safeguard so strong visual or audio spoofs are never diluted.
+            Exports printable HTML Audit Reports (with embedded Grad-CAM snapshots) and structured JSON logs.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: RESOURCES (DETAILED) ================= -->
+  <div class="modal-backdrop" id="modal-resources" role="dialog" aria-modal="true" aria-label="Resources">
+    <div class="modal-shell compact">
+      <div class="modal-header">
+        <div class="modal-title">Datasets, Neural Architectures &amp; REST API</div>
+        <button class="modal-close" onclick="closeAllModals()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-card">
+          <h4>Benchmark Datasets Supported</h4>
+          <table class="forensic-table" style="margin-top:6px;">
+            <thead>
+              <tr><th>Dataset</th><th>Modality</th><th>Forensic Role</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Celeb-DF v2</strong></td><td>Video (MP4)</td><td>High-visual-quality celebrity face-swaps (<code>Celeb-real</code>, <code>YouTube-real</code>, <code>Celeb-synthesis</code>)</td></tr>
+              <tr><td><strong>FaceForensics++</strong></td><td>Video (c23/c40)</td><td>Deepfakes, Face2Face, FaceSwap, and NeuralTextures compression benchmarks</td></tr>
+              <tr><td><strong>FakeAVCeleb</strong></td><td>Audio + Video</td><td>Multi-modal synchronized lip-sync and cloned-voice deepfake evaluation</td></tr>
+              <tr><td><strong>ASVspoof 2019 / 2021</strong></td><td>Audio (WAV/FLAC)</td><td>Logical access neural TTS &amp; voice-conversion spoof detection</td></tr>
+              <tr><td><strong>WaveFake</strong></td><td>Audio (WAV)</td><td>Neural vocoder artifacts (MelGAN, WaveGlow, HiFi-GAN, Parallel WaveGAN)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="info-grid">
+          <div class="info-card">
+            <h4>VisualForensicClassifier (PyTorch → ONNX)</h4>
+            2 <code>MesoInceptionBlock</code> multi-scale dilated layers + 2 <code>Conv2d(5×5)+BN+ReLU+MaxPool</code> stages → <code>16×8×8</code>
+            → <code>Linear(1024, 16)</code> → <code>LeakyReLU(0.1)</code> → <code>Linear(16, 1)</code>.
+            Auto-exports to <code>backend/models/visual_detector.onnx</code> (opset 14).
+          </div>
+          <div class="info-card">
+            <h4>AudioForensicCNN (PyTorch → ONNX)</h4>
+            4-block 2D CNN with <code>BatchNorm2d</code> + <code>AdaptiveAvgPool2d((4,4))</code> operating on z-normalized
+            <code>1×64×128</code> log Mel-spectrograms. Zero <code>torchvision</code> or <code>torchaudio</code> dependencies.
+            Auto-exports to <code>backend/models/audio_detector.onnx</code>.
+          </div>
+        </div>
+
+        <div class="code-snippet">GET  /api/health                → Engine status, threshold (0.50) &amp; active ONNX models
+POST /api/analyze-multimodal    → Upload .mp4/.mov/.avi/.webm (Visual + 2D FFT + Audio fusion)
+POST /api/analyze-audio         → Upload .wav/.mp3/.flac/.m4a/.ogg (Voice-cloning Mel Grad-CAM)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 5: HELP (HOW IT WORKS + CALL SUPPORT) ================= -->
+  <div class="modal-backdrop" id="modal-help" role="dialog" aria-modal="true" aria-label="Help & Support">
+    <div class="modal-shell compact">
+      <div class="modal-header">
+        <div class="modal-title">Help Center — How It Works &amp; Support</div>
+        <button class="modal-close" onclick="closeAllModals()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="panel-label">
+          <span>How Veritas AI Works (5 Simple Steps)</span>
+        </div>
+        <div class="step-list">
+          <div class="step-card"><strong>1. Pick Mode</strong>Click <em>Start Free</em> and choose <em>Video Analysis</em> or <em>Audio Voice-Clone</em>.</div>
+          <div class="step-card"><strong>2. Upload &amp; Play</strong>Drop your MP4/MOV/WAV/MP3 clip. Videos play live right inside the scanner box.</div>
+          <div class="step-card"><strong>3. Forensic Scan</strong>Veritas extracts 16 frames + 16 kHz audio and runs spatial, 2D FFT, and Mel-spectrogram checks.</div>
+          <div class="step-card"><strong>4. Inspect Proof</strong>View the FAKE/REAL verdict, toggle <em>Grad-CAM Overlay</em> or <em>Artifact Mask</em>, and click timestamps.</div>
+          <div class="step-card"><strong>5. Export Audit</strong>Click <em>Export HTML Report</em> or <em>Export JSON</em> to save a printable forensic evidence sheet.</div>
+        </div>
+
+        <!-- Call Support Box -->
+        <div class="call-support-card">
+          <div>
+            <h4>📞 Need Help? Call Our Project Support Team</h4>
+            <p>
+              Having trouble running Veritas AI, uploading a video, or interpreting a forensic report?
+              Reach our team directly by phone or email:
+            </p>
+            <p style="margin-top:6px; color:#fff;">
+              <strong>Phone:</strong> [+91-XXXX-XXXXXX] &nbsp;·&nbsp;
+              <strong>Email:</strong> [veritas-support@example.com] &nbsp;·&nbsp;
+              <strong>Hours:</strong> Mon–Sat, 9:00 AM – 6:00 PM IST
+            </p>
+          </div>
+          <a class="call-btn" href="tel:+910000000000">📞 Call Support</a>
+        </div>
+
+        <div class="info-grid">
+          <div class="info-card">
+            <h4>Windows 10/11 Quick Launch</h4>
+            Run <code>powershell -ExecutionPolicy Bypass -File .\run_windows.ps1</code> from the project folder.
+            Uses <code>python -m pip</code> and <code>python -m uvicorn</code> so Windows Application Control never blocks it.
+          </div>
+          <div class="info-card">
+            <h4>Troubleshooting Tips</h4>
+            If the status pill says <em>Backend Offline</em>, make sure FastAPI is running on port <code>8000</code>.
+            For silent videos, Veritas automatically shifts weight to <code>1.00 Visual / 0.00 Audio</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 6: WATCH DEMO ================= -->
+  <div class="modal-backdrop" id="modal-demo" role="dialog" aria-modal="true" aria-label="Watch Demo">
+    <div class="modal-shell compact">
+      <div class="modal-header">
+        <div class="modal-title">How to Test Veritas AI — Quick Visual Guide</div>
+        <button class="modal-close" onclick="closeAllModals()">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="color:var(--muted); font-size:13.5px; line-height:1.6;">
+          Veritas AI analyzes any uploaded <strong>MP4, MOV, AVI, WebM</strong> video or <strong>WAV, MP3, FLAC, M4A, OGG</strong> audio clip
+          and displays live playback alongside color-coded forensic explainability layers:
+        </p>
+        <div class="info-grid">
+          <div class="info-card">
+            <h4>Grad-CAM Overlay (TURBO)</h4>
+            Highlights the exact facial perimeter seams, mouth ROI warping, or ocular asymmetries driving the FAKE probability score while your video plays underneath.
+          </div>
+          <div class="info-card">
+            <h4>Artifact Mask (INFERNO)</h4>
+            Reveals pixel-level median-filter noise residuals and high-frequency Laplacian discontinuities invisible to the naked eye.
+          </div>
+          <div class="info-card">
+            <h4>Audio Mel-Spectrogram (MAGMA + TURBO)</h4>
+            Visualizes neural vocoder high-frequency cutoffs above 5.5 kHz and synthetic periodicity across 0.5-second speech segments.
+          </div>
+          <div class="info-card">
+            <h4>Exact Frame Timestamp Jump</h4>
+            Click any flagged <code>F#XX · X.XXs</code> chip to seek the live video player straight to the highest-anomaly moment.
+          </div>
+        </div>
+        <div>
+          <button class="btn-action-white" onclick="openModal('scanner')">Open Live Forensic Scanner →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 7: LOG IN ================= -->
+  <div class="modal-backdrop" id="modal-login" role="dialog" aria-modal="true" aria-label="Log in">
+    <div class="modal-shell compact" style="max-width:460px;">
+      <div class="modal-header">
+        <div class="modal-title">Analyst Workspace Sign In</div>
+        <button class="modal-close" onclick="closeAllModals()">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:var(--muted);">Sign in locally to stamp your analyst name onto exported HTML &amp; JSON forensic audit reports.</p>
+        <input class="login-input" id="analystNameInput" type="text" placeholder="Analyst Name (e.g., Forensic Reviewer)" />
+        <input class="login-input" id="analystEmailInput" type="email" placeholder="analyst@veritas-lab.local" />
+        <button class="btn-action-white" onclick="saveAnalystSession()">Continue to Scanner</button>
+        <div id="loginFeedback" style="font-size:12px; color:var(--safe);"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 8: NEW BADGE ================= -->
+  <div class="modal-backdrop" id="modal-new" role="dialog" aria-modal="true" aria-label="What's New in Veritas AI v2.0">
+    <div class="modal-shell compact">
+      <div class="modal-header">
+        <div class="modal-title">What's New in Veritas AI v2.0</div>
+        <button class="modal-close" onclick="closeAllModals()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-grid">
+          <div class="info-card">
+            <h4>Live In-Box Video Playback + Overlay</h4>
+            Uploaded videos now play directly inside the 16:10 scanner viewport with full play/pause/scrub controls and a toggleable translucent Grad-CAM overlay.
+          </div>
+          <div class="info-card">
+            <h4>Calibrated 80–97% Confidence Separation</h4>
+            Temperature-scaled logistic calibration and top-2 spatial cue weighting prevent ambiguous 50% scores and deliver decisive FAKE vs. REAL verdicts.
+          </div>
+          <div class="info-card">
+            <h4>Full-Frame 2D FFT Diffusion Branch</h4>
+            Detects modern AI-generated video reels using radial log + linear FFT spectral drop-offs, sensor noise suppression, and temporal texture shimmer.
+          </div>
+          <div class="info-card">
+            <h4>Streamlined Easy Scanner UI</h4>
+            Removed clutter for a fast 2-step upload-and-inspect workflow with collapsible batch multi-file scanning and one-click HTML/JSON audit export.
+          </div>
+        </div>
+        <div>
+          <button class="btn-action-white" onclick="openModal('scanner')">Try the Upgraded Scanner →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================= CONFIG & STATE =================
+    const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
+
+    const state = {
+      mode: 'video', // 'video' | 'audio'
+      overlayMode: 'gradcam', // 'gradcam' | 'original' | 'mask'
+      selectedFile: null,
+      mediaObjectUrl: null,
+      lastPayload: null,
+      activeFrameIdx: 0,
+      sessionHistory: [],
+      batchResults: [],
+      analystName: 'Batch B21 — Ganesh G, Dhanalakshimi CR, Kushal Gowda RS (Dr. AIT, Bangalore)',
+    };
+
+    // ================= ENTRANCE ANIMATION & CROSSFADE VIDEO =================
+    function runEntranceSequence() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const order = ['nav', 'badge', 'title', 'sub', 'cta', 'footer'];
+      order.forEach((key, idx) => {
+        const el = document.querySelector(`[data-anim="${key}"]`);
+        if (!el || !el.animate) return;
+        const delay = idx * 180;
+        const duration = Math.max(420, 1900 - delay * 1.15);
+        el.animate(
+          [
+            { opacity: 0, transform: 'translateY(14px)' },
+            { opacity: 1, transform: 'translateY(0px)' }
+          ],
+          { duration, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+        );
+      });
+    }
+
+    function initCrossfadeVideo() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const wrap = document.getElementById('bgVideoWrap');
+      const vA = document.getElementById('bgVideoA');
+      const vB = document.getElementById('bgVideoB');
+      if (!wrap || !vA || !vB) return;
+
+      let active = vA;
+      let standby = vB;
+      let swapping = false;
+
+      vA.addEventListener('canplay', () => {
+        wrap.classList.add('ready');
+        vA.play().catch(() => {});
+      }, { once: true });
+
+      function monitorLoop() {
+        if (!swapping && active.duration && active.currentTime >= active.duration - 0.55) {
+          swapping = true;
+          standby.currentTime = 0;
+          standby.play().catch(() => {});
+          standby.style.opacity = '1';
+          active.style.opacity = '0';
+          setTimeout(() => {
+            active.pause();
+            const tmp = active;
+            active = standby;
+            standby = tmp;
+            swapping = false;
+          }, 480);
+        }
+        requestAnimationFrame(monitorLoop);
+      }
+      requestAnimationFrame(monitorLoop);
+    }
+
+    // ================= MODALS & MOBILE DRAWER =================
+    function openModal(id) {
+      closeAllModals();
+      const target = document.getElementById(`modal-${id}`);
+      if (target) target.classList.add('open');
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('.modal-backdrop').forEach(el => el.classList.remove('open'));
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAllModals();
+        closeMobileDrawer();
+      }
+    });
+
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeAllModals();
+      });
+    });
+
+    function toggleMobileDrawer() {
+      const d = document.getElementById('mobileDrawer');
+      const btn = document.getElementById('mobileMenuBtn');
+      const open = d.classList.toggle('open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    function closeMobileDrawer() {
+      const d = document.getElementById('mobileDrawer');
+      const btn = document.getElementById('mobileMenuBtn');
+      if (d) d.classList.remove('open');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function saveAnalystSession() {
+      const name = document.getElementById('analystNameInput').value.trim() || 'Veritas Analyst';
+      state.analystName = name;
+      document.getElementById('loginFeedback').textContent = `Signed in locally as ${name}.`;
+      setTimeout(() => openModal('scanner'), 450);
+    }
+
+    // ================= BACKEND HEALTH CHECK =================
+    async function checkBackendHealth() {
+      const dot = document.getElementById('backendStatusDot');
+      const txt = document.getElementById('backendStatusText');
+      const tag = document.getElementById('scannerEngineTag');
+      try {
+        const res = await fetch(`${API_BASE}/api/health`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        dot.classList.add('online');
+        dot.classList.remove('offline');
+        const vOnnx = data.models?.visual_detector?.loaded ? 'ONNX' : 'CPU';
+        const aOnnx = data.models?.audio_detector?.loaded ? 'ONNX' : 'CPU';
+        txt.textContent = `Engine Online · Visual: ${vOnnx} | Audio: ${aOnnx}`;
+        if (tag) tag.textContent = `Engine: ${data.engine_mode}`;
+      } catch (err) {
+        dot.classList.add('offline');
+        dot.classList.remove('online');
+        txt.textContent = 'Backend Offline (Start FastAPI on :8000)';
+        if (tag) tag.textContent = 'Engine: Offline';
+      }
+    }
+
+    // ================= SCANNER CONTROLS =================
+    function setScannerMode(mode) {
+      state.mode = mode;
+      document.getElementById('modeVideoBtn').classList.toggle('active', mode === 'video');
+      document.getElementById('modeAudioBtn').classList.toggle('active', mode === 'audio');
+
+      const fileInput = document.getElementById('singleFileInput');
+      const title = document.getElementById('dropzoneTitle');
+      const sub = document.getElementById('dropzoneSub');
+      if (mode === 'video') {
+        fileInput.accept = '.mp4,.mov,.avi,.webm,.mkv';
+        title.textContent = 'Click or drop a video (.mp4, .mov, .avi, .webm)';
+        sub.textContent = 'Plays live inside the box below & runs multi-modal forensic detection';
+      } else {
+        fileInput.accept = '.wav,.mp3,.flac,.m4a,.ogg';
+        title.textContent = 'Click or drop an audio clip (.wav, .mp3, .flac, .m4a, .ogg)';
+        sub.textContent = 'Plays audio with 64-band log Mel-spectrogram & Time-Frequency Grad-CAM';
+      }
+    }
+
+    function setOverlayMode(m) {
+      state.overlayMode = m;
+      document.getElementById('btnViewGradcam').classList.toggle('active-pill', m === 'gradcam');
+      document.getElementById('btnViewOriginal').classList.toggle('active-pill', m === 'original');
+      document.getElementById('btnViewMask').classList.toggle('active-pill', m === 'mask');
+      renderViewportCanvas();
+    }
+
+    // ================= FILE UPLOAD & API CALLS =================
+    const dropzone = document.getElementById('singleDropzone');
+    const singleFileInput = document.getElementById('singleFileInput');
+
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleSelectedFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    singleFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleSelectedFile(e.target.files[0]);
+      }
+    });
+
+    function handleSelectedFile(file) {
+      state.selectedFile = file;
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (['wav', 'mp3', 'flac', 'm4a', 'ogg'].includes(ext) && state.mode !== 'audio') {
+        setScannerMode('audio');
+      } else if (['mp4', 'mov', 'avi', 'webm', 'mkv'].includes(ext) && state.mode !== 'video') {
+        setScannerMode('video');
+      }
+
+      if (state.mediaObjectUrl) URL.revokeObjectURL(state.mediaObjectUrl);
+      state.mediaObjectUrl = URL.createObjectURL(file);
+
+      document.getElementById('emptyViewportMsg').style.display = 'none';
+      const vid = document.getElementById('previewVideo');
+      const aud = document.getElementById('previewAudio');
+
+      if (state.mode === 'video') {
+        vid.src = state.mediaObjectUrl;
+        vid.style.display = 'block';
+        vid.muted = false;
+        vid.load();
+        vid.play().catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => {});
+        });
+        aud.style.display = 'none';
+        aud.pause();
+      } else {
+        aud.src = state.mediaObjectUrl;
+        aud.style.display = 'block';
+        aud.load();
+        vid.style.display = 'none';
+        vid.pause();
+      }
+
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      document.getElementById('viewportMediaTag').textContent = `${file.name} (${mb} MB)`;
+      document.getElementById('dropzoneTitle').textContent = `Selected: ${file.name}`;
+      runActiveAnalysis();
+    }
+
+    async function runActiveAnalysis() {
+      if (!state.selectedFile) {
+        document.getElementById('scanStatusMsg').textContent = 'Please upload a video or audio file first.';
+        document.getElementById('singleFileInput').click();
+        return;
+      }
+
+      const stage = document.getElementById('liveFaceStage');
+      const status = document.getElementById('scanStatusMsg');
+      stage.classList.add('scanning');
+      status.textContent = `Scanning ${state.selectedFile.name}...`;
+
+      const endpoint = state.mode === 'audio' ? '/api/analyze-audio' : '/api/analyze-multimodal';
+      const fd = new FormData();
+      fd.append('file', state.selectedFile);
+
+      try {
+        const res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body: fd });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
+        const payload = await res.json();
+        state.lastPayload = payload;
+        state.activeFrameIdx = 0;
+        renderPayload(payload);
+        logSessionScan(state.selectedFile.name, payload.fusion);
+        status.textContent = 'Analysis complete.';
+      } catch (err) {
+        status.textContent = `Failed: ${err.message}`;
+      } finally {
+        stage.classList.remove('scanning');
+      }
+    }
+
+    // ================= RENDER RESULTS & CANVAS =================
+    function renderPayload(payload) {
+      const fusion = payload.fusion;
+      const isAudioView = state.mode === 'audio' || payload.mode === 'audio';
+      const verdict = fusion.verdict;
+      const fakePct = (fusion.fake_probability * 100).toFixed(2);
+      const realPct = (fusion.real_probability * 100).toFixed(2);
+      const predPct = (fusion.predicted_class_probability * 100).toFixed(2);
+
+      const callout = document.getElementById('verdictCallout');
+      callout.className = 'verdict-callout ' + (verdict === 'FAKE' ? 'fake' : 'real');
+      document.getElementById('verdictText').textContent = verdict;
+      document.getElementById('predictedProbText').textContent = `${predPct}%`;
+
+      document.getElementById('realProbPct').textContent = `${realPct}%`;
+      document.getElementById('fakeProbPct').textContent = `${fakePct}%`;
+      document.getElementById('realProbBar').style.width = `${realPct}%`;
+      document.getElementById('fakeProbBar').style.width = `${fakePct}%`;
+
+      const wv = fusion.weights?.visual ?? 0;
+      const wa = fusion.weights?.audio ?? 0;
+      document.getElementById('fusionWeightsTag').textContent = `Weights: ${wv.toFixed(2)}V / ${wa.toFixed(2)}A`;
+
+      document.getElementById('m1Val').textContent = `${fakePct}%`;
+      document.getElementById('m4Val').textContent = `0.50 (${verdict})`;
+
+      const vf = payload.video_forensics;
+      const af = payload.audio_forensics;
+
+      if (isAudioView && af && af.has_audio) {
+        document.getElementById('m2Label').textContent = 'HF Cutoff (>=5.5 kHz)';
+        document.getElementById('m2Val').textContent = Number(af.metrics?.hf_cutoff_score ?? 0).toFixed(2);
+        document.getElementById('m3Label').textContent = 'Spectral Flatness';
+        document.getElementById('m3Val').textContent = Number(af.metrics?.spectral_flatness ?? 0).toFixed(3);
+      } else if (vf) {
+        const coh = Number(vf.metrics?.temporal_coherence ?? 0).toFixed(2);
+        const hf = af && af.has_audio ? Number(af.metrics?.hf_cutoff_score ?? 0).toFixed(2) : 'N/A';
+        const seam = Number(vf.metrics?.seam_mismatch ?? 0).toFixed(2);
+        const genai = Number(vf.metrics?.genai_diffusion_score ?? 0).toFixed(2);
+        document.getElementById('m2Label').textContent = 'Coherence / HF Cutoff';
+        document.getElementById('m2Val').textContent = `${coh} / ${hf}`;
+        document.getElementById('m3Label').textContent = 'Seam / GenAI';
+        document.getElementById('m3Val').textContent = `${seam} / ${genai}`;
+      }
+
+      const chipsEl = document.getElementById('timelineChips');
+      chipsEl.innerHTML = '';
+
+      if (!isAudioView && vf && vf.timeline && vf.timeline.length) {
+        const pk = vf.peak_frame;
+        document.getElementById('peakFrameBanner').textContent =
+          `Peak Fake Frame: Frame #${pk.frame_index} @ ${pk.timestamp_sec.toFixed(2)}s (${Math.round(pk.anomaly_score * 100)}%)`;
+        document.getElementById('flaggedSummary').textContent =
+          `${vf.flagged_frames} of ${vf.frames_analyzed} frames flagged`;
+
+        const items = (vf.explanatory_frames && vf.explanatory_frames.length) ? vf.explanatory_frames : vf.timeline;
+        items.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'frame-chip' + (item.flagged ? ' flagged' : '') + (idx === state.activeFrameIdx ? ' active' : '');
+          btn.textContent = `F#${item.frame_index} · ${item.timestamp_sec.toFixed(2)}s (${Math.round(item.anomaly_score * 100)}%)`;
+          btn.onclick = () => selectTimelineFrame(idx, item);
+          chipsEl.appendChild(btn);
+        });
+      } else if (af && af.segments) {
+        const segs = af.segments;
+        const peakSeg = segs.reduce((a, b) => (b.anomaly_score > a.anomaly_score ? b : a), segs[0] || { start_sec: 0, anomaly_score: 0 });
+        document.getElementById('peakFrameBanner').textContent =
+          `Peak Spoof Window: ${peakSeg.start_sec.toFixed(2)}s (${Math.round(peakSeg.anomaly_score * 100)}%)`;
+        document.getElementById('flaggedSummary').textContent =
+          `${af.flagged_segments || 0} of ${segs.length} segments flagged`;
+
+        segs.slice(0, 12).forEach((seg, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'frame-chip' + (seg.flagged ? ' flagged' : '') + (idx === 0 ? ' active' : '');
+          btn.textContent = `${seg.start_sec.toFixed(1)}s–${seg.end_sec.toFixed(1)}s (${Math.round(seg.anomaly_score * 100)}%)`;
+          btn.onclick = () => {
+            const aud = document.getElementById('previewAudio');
+            if (aud && aud.src) {
+              aud.currentTime = seg.start_sec;
+              aud.play().catch(() => {});
+            }
+          };
+          chipsEl.appendChild(btn);
+        });
+      }
+
+      const ul = document.getElementById('anomalyList');
+      ul.innerHTML = '';
+      const markers = [];
+      if (!isAudioView && vf?.explanatory_frames?.[state.activeFrameIdx]?.key_anomalies) {
+        markers.push(...vf.explanatory_frames[state.activeFrameIdx].key_anomalies);
+      }
+      if (af?.key_anomalies) markers.push(...af.key_anomalies);
+      [...new Set(markers)].forEach(m => {
+        const li = document.createElement('li');
+        li.textContent = m;
+        ul.appendChild(li);
+      });
+
+      renderViewportCanvas();
+    }
+
+    function selectTimelineFrame(idx, item) {
+      state.activeFrameIdx = idx;
+      const vid = document.getElementById('previewVideo');
+      if (vid && vid.src && !isNaN(item.timestamp_sec)) {
+        vid.currentTime = item.timestamp_sec;
+      }
+      document.querySelectorAll('#timelineChips .frame-chip').forEach((c, i) => {
+        c.classList.toggle('active', i === idx);
+      });
+      renderViewportCanvas();
+    }
+
+    function renderViewportCanvas() {
+      const canvas = document.getElementById('gradcamCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.classList.remove('video-overlay-mode', 'video-hidden-mode');
+
+      const payload = state.lastPayload;
+      if (!payload) return;
+
+      const isAudioView = state.mode === 'audio' || payload.mode === 'audio';
+      const hasUploadedVideo = Boolean(state.selectedFile && !isAudioView);
+      let b64 = '';
+      let infoText = '';
+
+      if (isAudioView && payload.audio_forensics?.has_audio) {
+        b64 = state.overlayMode === 'original'
+          ? payload.audio_forensics.spectrogram_base64
+          : payload.audio_forensics.gradcam_overlay_base64;
+        infoText = `Mel-Spectrogram (${payload.audio_forensics.duration_sec}s)`;
+      } else if (payload.video_forensics?.explanatory_frames?.length) {
+        const frame = payload.video_forensics.explanatory_frames[state.activeFrameIdx] || payload.video_forensics.explanatory_frames[0];
+        infoText = `Frame #${frame.frame_index} · ${frame.timestamp_sec.toFixed(2)}s`;
+
+        if (hasUploadedVideo) {
+          if (state.overlayMode === 'original') {
+            canvas.classList.add('video-hidden-mode');
+            document.getElementById('activeFrameInfo').textContent = infoText + ' (Live Video)';
+            return;
+          } else if (state.overlayMode === 'gradcam') {
+            canvas.classList.add('video-overlay-mode');
+            b64 = frame.heatmap_overlay_base64;
+          } else {
+            b64 = frame.artifact_mask_base64;
+          }
+        }
+      }
+
+      document.getElementById('activeFrameInfo').textContent = infoText;
+      if (!b64) return;
+
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+      };
+      img.src = `data:image/png;base64,${b64}`;
+    }
+
+    // ================= BATCH MULTI-FILE SCANNER =================
+    document.getElementById('batchFileInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const tbody = document.getElementById('batchTableBody');
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--sun);">Scanning batch files...</td></tr>';
+
+      const results = [];
+      for (const f of files) {
+        const ext = f.name.split('.').pop().toLowerCase();
+        const isAud = ['wav', 'mp3', 'flac', 'm4a', 'ogg'].includes(ext);
+        const endpoint = isAud ? '/api/analyze-audio' : '/api/analyze-multimodal';
+        const fd = new FormData();
+        fd.append('file', f);
+        try {
+          const res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body: fd });
+          if (!res.ok) throw new Error('Failed');
+          const data = await res.json();
+          results.push({ filename: f.name, mode: isAud ? 'Audio' : 'Video', fakeProb: data.fusion.fake_probability, verdict: data.fusion.verdict });
+          logSessionScan(f.name, data.fusion);
+        } catch (err) {
+          results.push({ filename: f.name, mode: isAud ? 'Audio' : 'Video', fakeProb: -1, verdict: 'ERROR' });
+        }
+      }
+
+      results.sort((a, b) => b.fakeProb - a.fakeProb);
+      state.batchResults = results;
+      tbody.innerHTML = '';
+      results.forEach((r, i) => {
+        const tr = document.createElement('tr');
+        const probStr = r.fakeProb >= 0 ? `${(r.fakeProb * 100).toFixed(2)}%` : 'ERR';
+        const cls = r.verdict === 'FAKE' ? 'pill-fake' : 'pill-real';
+        tr.innerHTML = `<td>#${i + 1}</td><td>${escapeHtml(r.filename)}</td><td>${r.mode}</td><td>${probStr}</td><td class="${cls}">${r.verdict}</td>`;
+        tbody.appendChild(tr);
+      });
+      e.target.value = '';
+    });
+
+    // ================= SESSION HISTORY =================
+    function logSessionScan(sourceName, fusion) {
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      state.sessionHistory.unshift({ time: now, source: sourceName, fakeProb: fusion.fake_probability, verdict: fusion.verdict });
+      if (state.sessionHistory.length > 25) state.sessionHistory.pop();
+      renderSessionHistory();
+    }
+
+    function renderSessionHistory() {
+      const tbody = document.getElementById('historyTableBody');
+      if (!state.sessionHistory.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No scans logged yet in this session.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.sessionHistory.map(row => {
+        const cls = row.verdict === 'FAKE' ? 'pill-fake' : 'pill-real';
+        return `<tr><td>${row.time}</td><td>${escapeHtml(row.source)}</td><td>${(row.fakeProb * 100).toFixed(2)}%</td><td class="${cls}">${row.verdict}</td></tr>`;
+      }).join('');
+    }
+
+    function clearSessionHistory() {
+      state.sessionHistory = [];
+      renderSessionHistory();
+    }
+
+    // ================= ONE-CLICK FORENSIC REPORT EXPORT =================
+    function exportJsonReport() {
+      if (!state.lastPayload) return;
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), analyst: state.analystName, report: state.lastPayload }, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `veritas-forensic-report-${Date.now()}.json`);
+    }
+
+    function exportHtmlReport() {
+      if (!state.lastPayload) return;
+      const p = state.lastPayload;
+      const snapshot = document.getElementById('gradcamCanvas').toDataURL('image/png');
+      const f = p.fusion;
+      const anomalies = [
+        ...(p.video_forensics?.explanatory_frames?.[state.activeFrameIdx]?.key_anomalies || []),
+        ...(p.audio_forensics?.key_anomalies || []),
+      ];
+
+      const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Veritas AI Forensic Audit Report</title>
+<style>
+  body { font-family: Inter, system-ui, sans-serif; background:#0d0908; color:#fff; margin:0; padding:32px; }
+  .card { max-width:860px; margin:0 auto; background:#16100e; border:1px solid #4a2a18; border-radius:16px; padding:28px; }
+  h1 { color:#FAD53E; margin:0 0 6px; }
+  .meta { color:#b8aea8; font-size:13px; margin-bottom:20px; }
+  .verdict { font-size:28px; font-weight:700; color:${f.verdict === 'FAKE' ? '#ff4d4f' : '#2dd4a8'}; }
+  img { max-width:100%; border-radius:12px; border:1px solid #4a2a18; margin:16px 0; }
+  table { width:100%; border-collapse:collapse; margin-top:14px; font-size:13px; }
+  th, td { padding:9px; border-bottom:1px solid #2e201a; text-align:left; }
+  th { color:#FAD53E; }
+</style></head><body><div class="card">
+  <h1>Veritas AI — Multi-Modal Forensic Audit Report</h1>
+  <div class="meta">Analyst: ${escapeHtml(state.analystName)} · Generated: ${new Date().toLocaleString()} · Source: ${escapeHtml(p.filename || 'Uploaded Media')}</div>
+  <div class="verdict">VERDICT: ${f.verdict} (${(f.predicted_class_probability * 100).toFixed(2)}% confidence)</div>
+  <p>Fake Probability: <strong>${(f.fake_probability * 100).toFixed(2)}%</strong> · Real Probability: <strong>${(f.real_probability * 100).toFixed(2)}%</strong> · Threshold: 0.50</p>
+  <img src="${snapshot}" alt="Grad-CAM Forensic Snapshot" />
+  <h3>Detected Forensic Markers</h3>
+  <ul>${anomalies.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
+  <table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>
+    <tr><td>Engine Mode</td><td>${escapeHtml(p.engine_mode || 'cpu-heuristics')}</td></tr>
+    <tr><td>Visual Score</td><td>${f.visual_score !== null ? (f.visual_score * 100).toFixed(2) + '%' : 'N/A'}</td></tr>
+    <tr><td>Audio Score</td><td>${f.audio_score !== null ? (f.audio_score * 100).toFixed(2) + '%' : 'N/A'}</td></tr>
+    <tr><td>Fusion Weights</td><td>${f.weights.visual} Visual / ${f.weights.audio} Audio</td></tr>
+  </tbody></table>
+</div></body></html>`;
+
+      downloadBlob(new Blob([html], { type: 'text/html' }), `veritas-audit-report-${Date.now()}.html`);
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // ================= INIT =================
+    window.addEventListener('DOMContentLoaded', () => {
+      runEntranceSequence();
+      initCrossfadeVideo();
+      checkBackendHealth();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+backend/venv/
+venv/
+.venv/
+
+# Datasets & Training Artifacts
+training/data/
+*.mp4
+*.mov
+*.avi
+*.wav
+*.mp3
+
+# Node / Vite
+node_modules/
+dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
