@@ -509,12 +509,51 @@
       padding: 10px 20px;
       border-radius: 11px;
       cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(250, 213, 62, 0.20);
+      transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .btn-action-white:hover {
+    .btn-action-white:hover:not(:disabled) {
       background: var(--sun);
       transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(250, 213, 62, 0.36);
+    }
+
+    .btn-action-white:active:not(:disabled) {
+      transform: scale(0.94);
+      box-shadow: 0 2px 8px rgba(250, 213, 62, 0.25);
+    }
+
+    .btn-action-white.is-analyzing,
+    .btn-action-white:disabled {
+      background: linear-gradient(135deg, #FAD53E, #ff8a3d);
+      color: #030103;
+      cursor: wait;
+      opacity: 0.96;
+      animation: btnPulse 1.1s ease-in-out infinite;
+    }
+
+    .btn-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2.2px solid rgba(3, 1, 3, 0.25);
+      border-top-color: #030103;
+      border-radius: 50%;
+      display: inline-block;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes btnPulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(250, 213, 62, 0.40); }
+      50% { box-shadow: 0 0 24px rgba(255, 138, 61, 0.75); }
     }
 
     .scanner-grid {
@@ -568,6 +607,12 @@
     .dropzone.dragover, .dropzone:hover {
       background: rgba(220, 110, 40, 0.18);
       border-color: var(--sun);
+    }
+
+    .dropzone.warn-missing {
+      border-color: var(--danger);
+      background: rgba(255, 77, 79, 0.16);
+      box-shadow: 0 0 18px rgba(255, 77, 79, 0.35);
     }
 
     .dropzone strong {
@@ -1935,20 +1980,48 @@ POST /api/analyze-audio         → Upload .wav/.mp3/.flac/.m4a/.ogg (Voice-clon
       const mb = (file.size / (1024 * 1024)).toFixed(2);
       document.getElementById('viewportMediaTag').textContent = `${file.name} (${mb} MB)`;
       document.getElementById('dropzoneTitle').textContent = `Selected: ${file.name}`;
-      runActiveAnalysis();
+      document.getElementById('singleDropzone').classList.remove('warn-missing');
+      const status = document.getElementById('scanStatusMsg');
+      status.style.color = 'var(--sun)';
+      status.textContent = 'File ready — click Analyze to start scanning.';
+      document.getElementById('verdictCallout').className = 'verdict-callout';
+      document.getElementById('verdictText').textContent = 'READY';
+      document.getElementById('predictedProbText').textContent = '--%';
     }
 
     async function runActiveAnalysis() {
       if (!state.selectedFile) {
-        document.getElementById('scanStatusMsg').textContent = 'Please upload a video or audio file first.';
-        document.getElementById('singleFileInput').click();
+        const status = document.getElementById('scanStatusMsg');
+        const dz = document.getElementById('singleDropzone');
+        status.style.color = 'var(--danger)';
+        status.textContent = '⚠️ File not added — please upload a video or audio file first.';
+        document.getElementById('verdictCallout').className = 'verdict-callout fake';
+        document.getElementById('verdictText').textContent = 'FILE NOT ADDED';
+        document.getElementById('predictedProbText').textContent = '--%';
+        if (dz) {
+          dz.classList.add('warn-missing');
+          setTimeout(() => dz.classList.remove('warn-missing'), 1600);
+        }
         return;
       }
 
       const stage = document.getElementById('liveFaceStage');
       const status = document.getElementById('scanStatusMsg');
+      const btn = document.getElementById('analyseBtn');
+      const verdictCallout = document.getElementById('verdictCallout');
+      const verdictText = document.getElementById('verdictText');
+      const predText = document.getElementById('predictedProbText');
+
       stage.classList.add('scanning');
-      status.textContent = `Scanning ${state.selectedFile.name}...`;
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('is-analyzing');
+        btn.innerHTML = '<span class="btn-spinner"></span> Analyzing...';
+      }
+      if (verdictCallout) verdictCallout.className = 'verdict-callout';
+      if (verdictText) verdictText.textContent = 'ANALYZING...';
+      if (predText) predText.textContent = '...';
+      status.textContent = `Analyzing ${state.selectedFile.name}...`;
 
       const endpoint = state.mode === 'audio' ? '/api/analyze-audio' : '/api/analyze-multimodal';
       const fd = new FormData();
@@ -1965,11 +2038,19 @@ POST /api/analyze-audio         → Upload .wav/.mp3/.flac/.m4a/.ogg (Voice-clon
         state.activeFrameIdx = 0;
         renderPayload(payload);
         logSessionScan(state.selectedFile.name, payload.fusion);
+        status.style.color = 'var(--safe)';
         status.textContent = 'Analysis complete.';
       } catch (err) {
-        status.textContent = `Failed: ${err.message}`;
+        status.style.color = 'var(--danger)';
+        status.textContent = `Scan error: ${err.message} (make sure FastAPI server is running)`;
+        if (verdictText) verdictText.textContent = 'SERVER ERROR';
       } finally {
         stage.classList.remove('scanning');
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('is-analyzing');
+          btn.innerHTML = '🔍 Analyze';
+        }
       }
     }
 
