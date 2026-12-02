@@ -12,6 +12,7 @@ Endpoints:
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Dict
@@ -80,10 +81,10 @@ async def analyze_multimodal(file: UploadFile = File(...)) -> Dict[str, Any]:
     try:
         with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
             tmp_path = tmp.name
-            content = await file.read()
-            if not content:
+            shutil.copyfileobj(file.file, tmp, length=1024 * 1024)
+            tmp.flush()
+            if os.path.getsize(tmp_path) == 0:
                 raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-            tmp.write(content)
 
         result = engine.analyze_multimodal(tmp_path)
         result["filename"] = filename
@@ -114,10 +115,10 @@ async def analyze_audio(file: UploadFile = File(...)) -> Dict[str, Any]:
     try:
         with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
             tmp_path = tmp.name
-            content = await file.read()
-            if not content:
+            shutil.copyfileobj(file.file, tmp, length=1024 * 1024)
+            tmp.flush()
+            if os.path.getsize(tmp_path) == 0:
                 raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
-            tmp.write(content)
 
         result = engine.analyze_audio_only(tmp_path)
         result["filename"] = filename
